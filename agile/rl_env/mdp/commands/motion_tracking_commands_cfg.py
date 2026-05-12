@@ -16,7 +16,7 @@
 
 from __future__ import annotations
 
-from dataclasses import MISSING
+from dataclasses import MISSING, field
 
 from isaaclab.managers import CommandTermCfg
 from isaaclab.markers import VisualizationMarkersCfg
@@ -34,7 +34,48 @@ class MotionCommandCfg(CommandTermCfg):
 
     asset_name: str = MISSING  # type: ignore[assignment]
 
-    motion_file: str = MISSING  # type: ignore[assignment]
+    motion_file: str = ""
+    """Path to a single motion clip.
+
+    Native ``.npz`` clips are loaded directly.  Supported G1 ``.csv`` clips
+    are converted lazily into cached ``.npz`` files during training.
+    Keep this field for the original single-clip workflow.  For multi-clip
+    training, set either :attr:`motion_dir` or :attr:`motion_files` instead.
+    """
+
+    motion_dir: str = ""
+    """Directory containing motion clips to sample uniformly at reset.
+
+    The loader prefers ``.npz`` files when present.  If a directory contains
+    no ``.npz`` files, it falls back to ``.csv`` clips and converts them
+    lazily at load time.
+    """
+
+    motion_files: list[str] = field(default_factory=list)
+    """Explicit list of motion clip files to sample uniformly at reset."""
+
+    motion_csv_fps: float = 50.0
+    """Frame rate to stamp onto converted CSV motions."""
+
+    motion_csv_position_scale: float = 0.01
+    """Scale applied to CSV root translations before tracking loads them.
+
+    The sports CSV files typically store translations in centimeters, while
+    tracking expects meters, so ``0.01`` is the default.
+    """
+
+    motion_csv_angles_in_degrees: bool = True
+    """Whether CSV root/joint angles are stored in degrees."""
+
+    motion_csv_rotation_order: str = "xyz"
+    """Euler rotation order used for ``root_rotateX/Y/Z`` when building quaternions."""
+
+    motion_csv_cache_dir: str | None = "/tmp/agile_motion_csv_cache"
+    """Cache directory for lazily converted CSV clips."""
+
+    motion_csv_mjcf_path: str = ""
+    """Optional MJCF path used to reconstruct full-body poses from CSV clips."""
+
     anchor_body_name: str = MISSING  # type: ignore[assignment]
     body_names: list[str] = MISSING  # type: ignore[assignment]
 

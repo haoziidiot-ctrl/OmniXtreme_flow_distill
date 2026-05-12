@@ -54,6 +54,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+import numpy as np
 import torch
 
 from agile.sim2mujoco.actions import ActionProcessor
@@ -65,18 +66,91 @@ from agile.sim2mujoco.simulation import MuJocoSimulation
 from agile.sim2mujoco.utils import default_device, load_config
 
 
+def _resolve_motion_path(motion_file: str, config_path: Path) -> Path:
+    """Resolve a motion path from the config file or current working directory."""
+    motion_path = Path(motion_file)
+    if motion_path.is_absolute():
+        return motion_path
+
+    cwd_path = Path.cwd() / motion_path
+    if cwd_path.exists():
+        return cwd_path
+
+    return config_path.parent / motion_path
+
+
+def _duration_from_motion_config(config: dict, config_path: Path) -> float | None:
+    """Infer evaluation duration from a motion-tracking npz file."""
+    motion_cfg = config.get("motion_tracking")
+    if not isinstance(motion_cfg, dict):
+        return None
+
+    motion_file = motion_cfg.get("motion_file")
+    if not motion_file:
+        return None
+
+    motion_path = _resolve_motion_path(motion_file, config_path)
+    if not motion_path.exists():
+        raise FileNotFoundError(f"Motion file not found for automatic duration: {motion_path}")
+
+    data = np.load(motion_path, allow_pickle=True)
+    fps = float(data["fps"]) if "fps" in data else 50.0
+    if fps <= 0.0:
+        raise ValueError(f"Invalid motion fps in {motion_path}: {fps}")
+
+    for key in ("joint_pos", "body_pos_w", "body_quat_w"):
+        if key in data:
+            frame_count = int(data[key].shape[0])
+            duration = frame_count / fps
+            print(f"\nAuto duration from motion: {duration:.3f}s ({frame_count} frames @ {fps:.1f} FPS)")
+            return duration
+
+    raise ValueError(f"Cannot infer duration from motion file {motion_path}: no frame array found")
+
+
 def main():
     """Run sim2sim evaluation."""
     parser = argparse.ArgumentParser(description="Sim2Sim Policy Evaluation")
     parser.add_argument("--checkpoint", type=Path, required=True, help="Path to policy checkpoint (.pt or .onnx)")
     parser.add_argument("--config", type=Path, required=True, help="Path to YAML config")
     parser.add_argument("--mjcf", type=Path, default=None, help="Path to MJCF file (optional, overrides config)")
-    parser.add_argument("--duration", type=float, default=10.0, help="Simulation duration (seconds)")
+    parser.add_argument(
+        "--duration",
+        type=float,
+        default=None,
+        help="Simulation duration in seconds. If omitted for motion tracking, infer from motion_file.",
+    )
     parser.add_argument("--device", type=str, default="auto", help="Device: cuda, cpu, or auto")
     parser.add_argument("--no-viewer", action="store_true", help="Disable MuJoCo viewer")
     parser.add_argument("--log-freq", type=int, default=100, help="Logging frequency (control steps)")
     parser.add_argument(
         "--pd-scale", type=float, default=1.0, help="Scale factor for PD gains (use 0.3-0.5 for stability)"
+    )
+    parser.add_argument(
+        "--foot-contact-radius",
+        type=float,
+        default=None,
+        help="Override MuJoCo tiny foot contact sphere radius without editing the MJCF.",
+    )
+    parser.add_argument(
+        "--floor-friction",
+        type=float,
+        nargs=3,
+        default=None,
+        metavar=("SLIDE", "TORSION", "ROLL"),
+        help="Override floor geom friction triplet, for example: --floor-friction 1.0 0.02 0.001",
+    )
+    parser.add_argument(
+        "--joint-frictionloss",
+        type=float,
+        default=None,
+        help="Override MuJoCo joint frictionloss for all actuated joints.",
+    )
+    parser.add_argument(
+        "--joint-damping",
+        type=float,
+        default=None,
+        help="Override MuJoCo joint damping for all actuated joints.",
     )
     parser.add_argument(
         "--disable-keyboard", action="store_true", help="Disable keyboard control for interactive commands"
@@ -149,6 +223,15 @@ def main():
     if args.mjcf:
         config["mjcf_path"] = str(args.mjcf)
 
+    if args.foot_contact_radius is not None:
+        config["mujoco_foot_contact_radius"] = args.foot_contact_radius
+    if args.floor_friction is not None:
+        config["mujoco_floor_friction"] = args.floor_friction
+    if args.joint_frictionloss is not None:
+        config["mujoco_joint_frictionloss"] = args.joint_frictionloss
+    if args.joint_damping is not None:
+        config["mujoco_joint_damping"] = args.joint_damping
+
     # Scale PD gains if requested.
     if args.pd_scale != 1.0:
         print(f"Scaling PD gains by {args.pd_scale}...")
@@ -181,6 +264,11 @@ def main():
             )
         args.duration = eval_config.episode_length_s
         print(f"\n✓ Loaded eval config from {args.eval_config} (duration={args.duration}s)")
+    elif args.duration is None:
+        args.duration = _duration_from_motion_config(config, args.config)
+        if args.duration is None:
+            args.duration = 10.0
+            print(f"\nNo motion duration found; using default duration={args.duration}s")
 
     # Load policy.
     print(f"\nLoading policy from {args.checkpoint}...")
@@ -258,6 +346,8 @@ def main():
     # Reset.
     sim.reset()
     obs_processor.reset()
+    if obs_processor.motion_tracker is not None:
+        sim.reset_to_motion_frame(obs_processor.motion_tracker)
     policy.reset()
 
     # Setup data logger.
@@ -287,6 +377,11 @@ def main():
             "random_seed": args.random_seed if args.random_commands else None,
             "noise_scale": args.noise_scale,
             "noise_seed": args.noise_seed,
+            "pd_scale": args.pd_scale,
+            "foot_contact_radius": args.foot_contact_radius,
+            "floor_friction": args.floor_friction,
+            "joint_frictionloss": args.joint_frictionloss,
+            "joint_damping": args.joint_damping,
         }
         data_logger = Sim2MuJoCoDataLogger(
             output_dir, config, sim.joint_names, sim.dt, provenance=provenance, command_provider=command_provider
@@ -295,7 +390,7 @@ def main():
     # Evaluation loop parameters.
     control_dt = sim.dt  # This is physics_dt * decimation
     physics_dt = sim.physics_dt
-    num_steps = int(args.duration / control_dt)
+    num_steps = int(round(args.duration / control_dt))
 
     # Real-time pacing: sync viewer at 30 Hz and sleep to match wall-clock time.
     real_time = not args.no_real_time

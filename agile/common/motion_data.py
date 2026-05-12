@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Shared motion-data loader for .npz motion clips.
+"""Shared motion-data loader for motion clips.
 
 This module is Isaac-Lab-free so it can be imported from both the training
 environment (``agile.rl_env``) and the standalone MuJoCo evaluator
@@ -28,22 +28,29 @@ from collections.abc import Sequence
 import numpy as np
 import torch
 
+from agile.common.motion_csv import MotionCsvConfig, ensure_motion_npz_path
+
 
 class MotionData:
-    """Loads an .npz motion clip and optionally remaps joint/body ordering.
+    """Loads a motion clip and optionally remaps joint/body ordering.
 
-    The .npz file is expected to contain at least:
+    The canonical on-disk format is ``.npz`` containing at least:
         ``fps``, ``joint_pos``, ``joint_vel``,
         ``body_pos_w``, ``body_quat_w``, ``body_lin_vel_w``, ``body_ang_vel_w``.
 
+    Raw ``.csv`` clips from the G1 sports dataset are also supported. They are
+    converted lazily into a cached ``.npz`` file on first load and then follow
+    the exact same code path as native ``.npz`` clips.
+
     Args:
-        motion_file: Path to the ``.npz`` file.
+        motion_file: Path to the motion file (``.npz`` or supported ``.csv``).
         body_indices: Indices into the body dimension to keep.  When ``None``
             all bodies are retained.
         joint_remap_idx: If provided, ``joint_pos`` and ``joint_vel`` are
             reindexed along the joint axis using this index tensor so that the
             resulting ordering matches the consumer's expected joint order.
         device: Torch device string.
+        csv_config: Optional conversion settings when ``motion_file`` is a CSV.
     """
 
     def __init__(
@@ -52,9 +59,11 @@ class MotionData:
         body_indices: Sequence[int] | None = None,
         joint_remap_idx: torch.Tensor | None = None,
         device: str = "cpu",
+        csv_config: MotionCsvConfig | None = None,
     ):
         assert os.path.isfile(motion_file), f"Invalid file path: {motion_file}"
-        data = np.load(motion_file)
+        resolved_motion_file = ensure_motion_npz_path(motion_file, csv_config=csv_config)
+        data = np.load(resolved_motion_file)
 
         self.fps: float = float(data["fps"])
 

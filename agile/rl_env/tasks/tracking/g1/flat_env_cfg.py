@@ -13,8 +13,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from typing import MISSING
-
 from isaaclab.utils import configclass
 
 from agile.rl_env.assets.robots.unitree_g1 import G1_29DOF_ACTION_SCALE, G1_29DOF_BeyondMimic
@@ -27,10 +25,11 @@ class G1FlatEnvCfg(TrackingEnvCfg):
         super().__post_init__()
 
         self.scene.robot = G1_29DOF_BeyondMimic.replace(prim_path="{ENV_REGEX_NS}/Robot")
+        self.scene.contact_forces.debug_vis = False
         self.actions.joint_pos.scale = G1_29DOF_ACTION_SCALE
         self.commands.motion.anchor_body_name = "torso_link"
         self.commands.motion.debug_vis = False
-        self.commands.motion.motion_file = MISSING
+        self.commands.motion.motion_file = ""
         self.commands.motion.body_names = [
             "pelvis",
             "left_hip_roll_link",

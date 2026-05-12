@@ -135,6 +135,10 @@ class MuJocoSimulation:
         # Control dt is physics_dt * decimation
         self.dt = self.physics_dt * self.decimation
 
+        # Apply runtime model overrides before any forward pass.  These are
+        # useful for matching the IsaacLab training asset without editing MJCF.
+        self._apply_mujoco_model_overrides(config)
+
         # Extract joint names (skip freejoint if present).
         self.joint_names = []
         for i in range(self.mj_model.njnt):
@@ -292,6 +296,43 @@ class MuJocoSimulation:
         except KeyError:
             print("Warning: 'linear-acceleration' sensor not found")
 
+    def _apply_mujoco_model_overrides(self, config: dict):
+        """Apply optional MuJoCo model tweaks from the deployment config."""
+        foot_contact_radius = config.get("mujoco_foot_contact_radius")
+        if foot_contact_radius is not None:
+            radius = float(foot_contact_radius)
+            if radius <= 0.0:
+                raise ValueError(f"mujoco_foot_contact_radius must be positive, got {radius}")
+
+            updated = 0
+            for body_name in ("left_ankle_roll_link", "right_ankle_roll_link"):
+                body_id = mujoco.mj_name2id(self.mj_model, mujoco.mjtObj.mjOBJ_BODY, body_name)
+                if body_id < 0:
+                    print(f"Warning: foot body '{body_name}' not found for contact radius override")
+                    continue
+
+                geom_start = self.mj_model.body_geomadr[body_id]
+                geom_count = self.mj_model.body_geomnum[body_id]
+                for geom_id in range(geom_start, geom_start + geom_count):
+                    is_sphere = self.mj_model.geom_type[geom_id] == mujoco.mjtGeom.mjGEOM_SPHERE
+                    is_tiny_contact = self.mj_model.geom_size[geom_id, 0] <= 0.02
+                    if is_sphere and is_tiny_contact:
+                        self.mj_model.geom_size[geom_id, 0] = radius
+                        updated += 1
+
+            print(f"  Set foot contact sphere radius={radius} for {updated} geoms")
+
+        floor_friction = config.get("mujoco_floor_friction")
+        if floor_friction is not None:
+            if not isinstance(floor_friction, (list, tuple)) or len(floor_friction) != 3:
+                raise ValueError("mujoco_floor_friction must be a list of 3 values")
+            floor_id = mujoco.mj_name2id(self.mj_model, mujoco.mjtObj.mjOBJ_GEOM, "floor")
+            if floor_id < 0:
+                print("Warning: floor geom not found for friction override")
+            else:
+                self.mj_model.geom_friction[floor_id, :] = [float(v) for v in floor_friction]
+                print(f"  Set floor friction={self.mj_model.geom_friction[floor_id].tolist()}")
+
     def _set_initial_configuration(self, config: dict):
         """Set initial joint positions from config.
 
@@ -335,16 +376,19 @@ class MuJocoSimulation:
             print(f"  Applied default joint positions from config ({len(yaml_joint_names)} joints)")
 
         # Override MJCF joint frictionloss and damping for all actuated joints.
-        # frictionloss: MJCF has 0.2, set to 0.1 (matching holosoma G1) for
-        # realistic Coulomb friction while being less aggressive than the MJCF default.
-        # damping: MJCF has 0.05, zero it out since the PD controller already
-        # handles all damping via kd gains.
+        # Training randomizes joint friction in a very small range, while the
+        # source MJCF uses much larger Coulomb friction. Keep the MuJoCo side
+        # close to the training dynamics unless explicitly overridden.
+        mujoco_frictionloss = float(config.get("mujoco_joint_frictionloss", 0.0))
+        mujoco_damping = float(config.get("mujoco_joint_damping", 0.0))
         for i in range(self.mj_model.njnt):
             if self.mj_model.jnt_type[i] != mujoco.mjtJoint.mjJNT_FREE:
                 dof_addr = self.mj_model.jnt_dofadr[i]
-                self.mj_model.dof_frictionloss[dof_addr] = 0.1
-                self.mj_model.dof_damping[dof_addr] = 0.0
-        print("  Set joint frictionloss=0.1, damping=0.0 for all actuated joints")
+                self.mj_model.dof_frictionloss[dof_addr] = mujoco_frictionloss
+                self.mj_model.dof_damping[dof_addr] = mujoco_damping
+        print(
+            f"  Set joint frictionloss={mujoco_frictionloss}, damping={mujoco_damping} for all actuated joints"
+        )
 
         # Apply per-joint armature from config to match training dynamics.
         # The MJCF uses a flat armature=0.01 for all joints, but training uses
@@ -366,6 +410,41 @@ class MuJocoSimulation:
         self.mj_data.ctrl[:] = 0
         self._push_sign = 0.0
         # Forward kinematics to compute derived quantities.
+        mujoco.mj_forward(self.mj_model, self.mj_data)
+
+    def reset_to_motion_frame(self, motion_tracker):
+        """Reset floating-base tracking simulation to the current motion frame."""
+        self.reset()
+        if self.fixed_base or motion_tracker is None:
+            return
+
+        frame = motion_tracker.time_step
+        motion = motion_tracker.data
+
+        # Motion body 0 is the root/pelvis body used by the training command reset.
+        self.mj_data.qpos[:3] = motion._body_pos_w[frame, 0].detach().cpu().numpy()
+        self.mj_data.qpos[3:7] = motion._body_quat_w[frame, 0].detach().cpu().numpy()
+
+        # Motion joint tensors are already remapped to the policy/YAML joint order.
+        yaml_joint_names = self.config.get("articulations", {}).get("robot", {}).get("joint_names", [])
+        joint_pos = motion.joint_pos[frame].detach().cpu().numpy()
+        joint_vel = motion.joint_vel[frame].detach().cpu().numpy()
+        for yaml_idx, joint_name in enumerate(yaml_joint_names):
+            jnt_id = mujoco.mj_name2id(self.mj_model, mujoco.mjtObj.mjOBJ_JOINT, joint_name)
+            if jnt_id < 0:
+                continue
+            qpos_addr = self.mj_model.jnt_qposadr[jnt_id]
+            qvel_addr = self.mj_model.jnt_dofadr[jnt_id]
+            self.mj_data.qpos[qpos_addr] = joint_pos[yaml_idx]
+            self.mj_data.qvel[qvel_addr] = joint_vel[yaml_idx]
+
+        if hasattr(motion, "body_lin_vel_w") and hasattr(motion, "body_ang_vel_w"):
+            self.mj_data.qvel[:3] = motion.body_lin_vel_w[frame, 0].detach().cpu().numpy()
+            root_quat = motion._body_quat_w[frame, 0].to(self.device).float()
+            root_ang_vel_w = motion.body_ang_vel_w[frame, 0].to(self.device).float()
+            root_ang_vel_b = self._world_to_root_frame(root_ang_vel_w, root_quat)
+            self.mj_data.qvel[3:6] = root_ang_vel_b.detach().cpu().numpy()
+
         mujoco.mj_forward(self.mj_model, self.mj_data)
 
     def get_state(self) -> SimState:
@@ -404,21 +483,22 @@ class MuJocoSimulation:
 
                 world_lin_vel = torch.from_numpy(self.mj_data.qvel[:3].copy()).to(self.device)
                 # root_lin_vel = self._world_to_root_frame(world_lin_vel, root_quat)
-                world_ang_vel = torch.from_numpy(self.mj_data.qvel[3:6].copy()).to(self.device)
+                root_ang_vel_qvel = torch.from_numpy(self.mj_data.qvel[3:6].copy()).to(self.device)
 
                 root_body_id = self.mj_model.jnt_bodyid[0]
                 com_local = torch.from_numpy(self.mj_model.body_ipos[root_body_id].copy()).to(self.device)
                 com_world = quat_apply(root_quat, com_local)
 
+                world_ang_vel = quat_apply(root_quat, root_ang_vel_qvel)
                 world_com_vel = world_lin_vel + torch.cross(world_ang_vel, com_world, dim=0)
                 root_lin_vel = self._world_to_root_frame(world_com_vel, root_quat)
 
             if self._root_angular_velocity_sensor is not None:
                 root_ang_vel = torch.from_numpy(self._root_angular_velocity_sensor.data.copy()).to(self.device)
             else:
-                # Fallback: Convert world frame angular velocity to root frame.
-                world_ang_vel = torch.from_numpy(self.mj_data.qvel[3:6].copy()).to(self.device)
-                root_ang_vel = self._world_to_root_frame(world_ang_vel, root_quat)
+                # MuJoCo freejoint angular velocity is represented in the
+                # joint/body frame, matching IsaacLab's base_ang_vel.
+                root_ang_vel = torch.from_numpy(self.mj_data.qvel[3:6].copy()).to(self.device)
 
         if self.fixed_base:
             joint_effort = torch.from_numpy(self.mj_data.qfrc_actuator.copy()).to(self.device)

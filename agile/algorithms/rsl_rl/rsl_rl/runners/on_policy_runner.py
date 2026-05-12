@@ -28,12 +28,13 @@ from collections import deque
 from tensordict.tensordict import TensorDict
 
 import rsl_rl
-from rsl_rl.algorithms import PPO, Distillation
+from rsl_rl.algorithms import PPO, Distillation, FlowDistillation
 from rsl_rl.env import VecEnv
 from rsl_rl.modules import (
     ActorCritic,
     ActorCriticRecurrent,
     EmpiricalNormalization,
+    FlowMatchingTransformerPolicy,
     StudentTeacher,
     StudentTeacherRecurrent,
     StudentTrainedTeacher,
@@ -58,7 +59,8 @@ class OnPolicyRunner:
         # resolve training type depending on the algorithm
         if self.alg_cfg["class_name"] == "PPO":
             self.training_type = "rl"
-        elif self.alg_cfg["class_name"] == "Distillation":
+        # 第二阶段的 FlowDistillation 沿用 distillation 的 rollout / storage 主流程。
+        elif self.alg_cfg["class_name"] in {"Distillation", "FlowDistillation"}:
             self.training_type = "distillation"
         else:
             raise ValueError(f"Training type not found for algorithm {self.alg_cfg['class_name']}.")
@@ -106,11 +108,16 @@ class OnPolicyRunner:
         # evaluate the policy class
         policy_class = eval(self.policy_cfg.pop("class_name"))
         if dict_obs:
-            # For TensorDict observations, pass the empty TensorDict structure instead of dimensions.
-            # This allows the policy network to properly handle dictionary-based observations.
+            # 如果 policy 侧是 TensorDict 观测，就把“空模板”传给网络，
+            # 这样像第二阶段的 FlowMatchingTransformerPolicy 才能按 key 建图。
             num_obs, num_privileged_obs = empty_obs, empty_privileged_obs
         policy: (
-            ActorCritic | ActorCriticRecurrent | StudentTeacher | StudentTeacherRecurrent | StudentTrainedTeacher
+            ActorCritic
+            | ActorCriticRecurrent
+            | StudentTeacher
+            | StudentTeacherRecurrent
+            | StudentTrainedTeacher
+            | FlowMatchingTransformerPolicy
         ) = policy_class(num_obs, num_privileged_obs, self.env.num_actions, **self.policy_cfg).to(self.device)
 
         # resolve dimension of rnd gated state
@@ -133,7 +140,7 @@ class OnPolicyRunner:
 
         # initialize algorithm
         alg_class = eval(self.alg_cfg.pop("class_name"))
-        self.alg: PPO | Distillation = alg_class(
+        self.alg: PPO | Distillation | FlowDistillation = alg_class(
             policy, device=self.device, **self.alg_cfg, multi_gpu_cfg=self.multi_gpu_cfg
         )
 
@@ -216,8 +223,12 @@ class OnPolicyRunner:
                 raise ValueError("Logger type not found. Please choose 'neptune', 'wandb' or 'tensorboard'.")
 
         # check if teacher is loaded
-        if self.training_type == "distillation" and not self.alg.policy.loaded_teacher:
-            raise ValueError("Teacher model parameters not loaded. Please load a teacher model to distill.")
+        if self.training_type == "distillation":
+            # 第一阶段老的 distillation 还是看 `policy.loaded_teacher`；
+            # 第二阶段 flow distillation 改成看 `alg.teacher_ready`。
+            teacher_ready = getattr(self.alg, "teacher_ready", getattr(self.alg.policy, "loaded_teacher", False))
+            if not teacher_ready:
+                raise ValueError("Teacher model parameters not loaded. Please load a teacher model to distill.")
 
         # randomize initial episode lengths (for exploration)
         if init_at_random_ep_len:

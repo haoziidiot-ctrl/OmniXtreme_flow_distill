@@ -30,6 +30,7 @@ import unittest
 import numpy as np
 import torch
 
+from agile.common.motion_csv import MotionCsvConfig
 from agile.common.motion_data import MotionData
 
 # ---------------------------------------------------------------------------
@@ -177,6 +178,83 @@ class TestMotionDataBodyIndexing(unittest.TestCase):
     def test_none_body_indices_keeps_all(self):
         motion = MotionData(self._path, body_indices=None, device="cpu")
         self.assertEqual(motion.body_pos_w.shape, (self.num_frames, self.num_bodies, 3))
+
+
+# ---------------------------------------------------------------------------
+# MotionData: CSV conversion
+# ---------------------------------------------------------------------------
+
+
+class TestMotionDataCsvConversion(unittest.TestCase):
+    def setUp(self):
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self._mjcf_path = os.path.join(self._tmpdir.name, "toy_motion.xml")
+        self._csv_path = os.path.join(self._tmpdir.name, "toy_motion.csv")
+
+        mjcf_text = """
+<mujoco model="toy_motion">
+  <worldbody>
+    <body name="pelvis">
+      <joint name="floating_base_joint" type="free"/>
+      <body name="link_1" pos="1 0 0">
+        <joint name="link_1_joint" axis="0 0 1"/>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>
+""".strip()
+        with open(self._mjcf_path, "w", encoding="utf-8") as f:
+            f.write(mjcf_text)
+
+        csv_text = """Frame,root_translateX,root_translateY,root_translateZ,root_rotateX,root_rotateY,root_rotateZ,link_1_joint_dof
+0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+1,0.1,0.0,0.0,0.0,0.0,0.0,0.0
+2,0.2,0.0,0.0,0.0,0.0,0.0,0.0
+"""
+        with open(self._csv_path, "w", encoding="utf-8") as f:
+            f.write(csv_text)
+
+    def tearDown(self):
+        self._tmpdir.cleanup()
+
+    def test_csv_motion_is_converted_and_loaded(self):
+        motion = MotionData(
+            self._csv_path,
+            device="cpu",
+            csv_config=MotionCsvConfig(
+                fps=10.0,
+                position_scale=1.0,
+                angles_in_degrees=False,
+                rotation_order="xyz",
+                cache_dir=self._tmpdir.name,
+                mjcf_path=self._mjcf_path,
+            ),
+        )
+
+        self.assertEqual(motion.time_step_total, 3)
+        self.assertEqual(motion.joint_pos.shape, (3, 1))
+        self.assertEqual(motion.body_pos_w.shape, (3, 2, 3))
+
+        torch.testing.assert_close(
+            motion.body_pos_w[:, 0],
+            torch.tensor([[0.0, 0.0, 0.0], [0.1, 0.0, 0.0], [0.2, 0.0, 0.0]], dtype=torch.float32),
+        )
+        torch.testing.assert_close(
+            motion.body_pos_w[:, 1],
+            torch.tensor([[1.0, 0.0, 0.0], [1.1, 0.0, 0.0], [1.2, 0.0, 0.0]], dtype=torch.float32),
+        )
+        torch.testing.assert_close(
+            motion.body_lin_vel_w[:, 0],
+            torch.tensor([[1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0]], dtype=torch.float32),
+            atol=1e-5,
+            rtol=1e-5,
+        )
+        torch.testing.assert_close(
+            motion.body_ang_vel_w,
+            torch.zeros((3, 2, 3), dtype=torch.float32),
+            atol=1e-5,
+            rtol=1e-5,
+        )
 
 
 # ---------------------------------------------------------------------------

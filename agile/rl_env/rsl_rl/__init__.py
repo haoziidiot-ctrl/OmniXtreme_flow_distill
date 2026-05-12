@@ -27,6 +27,11 @@ The following example shows how to wrap an environment for RSL-RL:
 """
 
 from .exporter import export_policy_as_jit, export_policy_as_onnx
+from .flow_distillation_cfg import (
+    RslRlFlowDistillationAlgorithmCfg,
+    RslRlFlowMatchingTransformerPolicyCfg,
+    RslRlTeacherBankCfg,
+)
 from .l2c2_cfg import RslRlL2C2Cfg
 from .reward_normalization_cfg import RslRlRewardNormalizationCfg
 from .rl_cfg import (
@@ -45,6 +50,8 @@ from .vecenv_wrapper import RslRlVecEnvWrapper
 __all__ = [
     "export_policy_as_jit",
     "export_policy_as_onnx",
+    "RslRlFlowDistillationAlgorithmCfg",
+    "RslRlFlowMatchingTransformerPolicyCfg",
     "RslRlOnPolicyRunnerCfg",
     "RslRlPpoActorCriticCfg",
     "RslRlPpoAlgorithmCfg",
@@ -54,5 +61,6 @@ __all__ = [
     "RslRlL2C2Cfg",
     "RslRlDistillationAlgorithmCfg",
     "RslRlStudentTrainedTeacherCfg",
+    "RslRlTeacherBankCfg",
     "RslRlVecEnvWrapper",
 ]

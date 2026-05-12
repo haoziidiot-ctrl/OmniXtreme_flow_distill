@@ -6,6 +6,7 @@
 """Implementation of different RL agents."""
 
 from .distillation import Distillation
+from .flow_distillation import FlowDistillation
 from .ppo import PPO
 
-__all__ = ["PPO", "Distillation"]
+__all__ = ["PPO", "Distillation", "FlowDistillation"]

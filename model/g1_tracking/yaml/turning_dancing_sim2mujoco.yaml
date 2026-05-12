@@ -1,0 +1,700 @@
+observations:
+  policy:
+    - name: generated_commands
+      overloads:
+        clip: null
+        scale: null
+        history_length: 0
+        flatten_history_dim: true
+      extras:
+        description: The generated command from command term in the command manager with the given name.
+        modifiers: null
+      mdp_type: Observation
+      full_path: isaaclab.envs.mdp.observations.generated_commands
+      shape:
+        - 58
+      dtype: torch.float32
+      observation_type: Command
+    - name: motion_anchor_ori_b
+      overloads:
+        clip: null
+        scale: null
+        history_length: 0
+        flatten_history_dim: true
+      extras:
+        units: unit
+        description: 'Target anchor orientation relative to current anchor as flattened rotation matrix. Shape: (num_envs, 6). Works with any command term that exposes ``command_anchor_pos_w``, ``command_anchor_quat_w``, ``robot_anchor_pos_w``, and ``robot_anchor_quat_w`` (e.g. ``TrackingCommand``, ``MotionCommand``).'
+        modifiers: null
+      mdp_type: Observation
+      full_path: agile.rl_env.mdp.observations.tracking_observations.motion_anchor_ori_b
+      shape:
+        - 6
+      dtype: torch.float32
+      observation_type: MotionTracking
+      noise:
+        type: uniform
+        n_min: -0.05
+        n_max: 0.05
+    - name: base_ang_vel
+      overloads:
+        clip: null
+        scale: null
+        history_length: 0
+        flatten_history_dim: true
+      extras:
+        units: rad/s
+        axes:
+          - X
+          - Y
+          - Z
+        description: Root angular velocity in the asset's root frame.
+        modifiers: null
+      mdp_type: Observation
+      full_path: isaaclab.envs.mdp.observations.base_ang_vel
+      shape:
+        - 3
+      dtype: torch.float32
+      observation_type: RootState
+      noise:
+        type: uniform
+        n_min: -0.2
+        n_max: 0.2
+    - name: joint_pos_rel
+      overloads:
+        clip: null
+        scale: null
+        history_length: 0
+        flatten_history_dim: true
+      extras:
+        units: rad
+        description: 'The joint positions of the asset w.r.t. the default joint positions. Note: Only the joints configured in :attr:`asset_cfg.joint_ids` will have their positions returned.'
+        modifiers: null
+      mdp_type: Observation
+      full_path: isaaclab.envs.mdp.observations.joint_pos_rel
+      shape:
+        - 29
+      dtype: torch.float32
+      observation_type: JointState
+      joint_names:
+        - left_hip_pitch_joint
+        - right_hip_pitch_joint
+        - waist_yaw_joint
+        - left_hip_roll_joint
+        - right_hip_roll_joint
+        - waist_roll_joint
+        - left_hip_yaw_joint
+        - right_hip_yaw_joint
+        - waist_pitch_joint
+        - left_knee_joint
+        - right_knee_joint
+        - left_shoulder_pitch_joint
+        - right_shoulder_pitch_joint
+        - left_ankle_pitch_joint
+        - right_ankle_pitch_joint
+        - left_shoulder_roll_joint
+        - right_shoulder_roll_joint
+        - left_ankle_roll_joint
+        - right_ankle_roll_joint
+        - left_shoulder_yaw_joint
+        - right_shoulder_yaw_joint
+        - left_elbow_joint
+        - right_elbow_joint
+        - left_wrist_roll_joint
+        - right_wrist_roll_joint
+        - left_wrist_pitch_joint
+        - right_wrist_pitch_joint
+        - left_wrist_yaw_joint
+        - right_wrist_yaw_joint
+      joint_pos_offsets:
+        - -0.31200000643730164
+        - -0.31200000643730164
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.6690000295639038
+        - 0.6690000295639038
+        - 0.20000000298023224
+        - 0.20000000298023224
+        - -0.3630000054836273
+        - -0.3630000054836273
+        - 0.20000000298023224
+        - -0.20000000298023224
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.6000000238418579
+        - 0.6000000238418579
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+    - name: joint_vel_rel
+      overloads:
+        clip: null
+        scale: null
+        history_length: 0
+        flatten_history_dim: true
+      extras:
+        units: rad/s
+        description: 'The joint velocities of the asset w.r.t. the default joint velocities. Note: Only the joints configured in :attr:`asset_cfg.joint_ids` will have their velocities returned.'
+        modifiers: null
+      mdp_type: Observation
+      full_path: isaaclab.envs.mdp.observations.joint_vel_rel
+      shape:
+        - 29
+      dtype: torch.float32
+      observation_type: JointState
+      joint_names:
+        - left_hip_pitch_joint
+        - right_hip_pitch_joint
+        - waist_yaw_joint
+        - left_hip_roll_joint
+        - right_hip_roll_joint
+        - waist_roll_joint
+        - left_hip_yaw_joint
+        - right_hip_yaw_joint
+        - waist_pitch_joint
+        - left_knee_joint
+        - right_knee_joint
+        - left_shoulder_pitch_joint
+        - right_shoulder_pitch_joint
+        - left_ankle_pitch_joint
+        - right_ankle_pitch_joint
+        - left_shoulder_roll_joint
+        - right_shoulder_roll_joint
+        - left_ankle_roll_joint
+        - right_ankle_roll_joint
+        - left_shoulder_yaw_joint
+        - right_shoulder_yaw_joint
+        - left_elbow_joint
+        - right_elbow_joint
+        - left_wrist_roll_joint
+        - right_wrist_roll_joint
+        - left_wrist_pitch_joint
+        - right_wrist_pitch_joint
+        - left_wrist_yaw_joint
+        - right_wrist_yaw_joint
+      joint_vel_offsets:
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+        - 0.0
+    - name: last_action
+      overloads:
+        clip: null
+        scale: null
+        history_length: 0
+        flatten_history_dim: true
+      extras:
+        description: The last input action to the environment. The name of the action term for which the action is required. If None, the entire action tensor is returned.
+        modifiers: null
+      mdp_type: Observation
+      full_path: isaaclab.envs.mdp.observations.last_action
+      shape:
+        - 29
+      dtype: torch.float32
+      observation_type: Action
+actions:
+  - name: joint_position_action
+    extras:
+      description: Joint action term that applies the processed actions to the articulation's joints as position commands.
+    mdp_type: Action
+    full_path: isaaclab.envs.mdp.actions.joint_actions.JointPositionAction
+    shape:
+      - 29
+    dtype: torch.float32
+    action_type: JointAction
+    joint_names:
+      - left_hip_pitch_joint
+      - right_hip_pitch_joint
+      - waist_yaw_joint
+      - left_hip_roll_joint
+      - right_hip_roll_joint
+      - waist_roll_joint
+      - left_hip_yaw_joint
+      - right_hip_yaw_joint
+      - waist_pitch_joint
+      - left_knee_joint
+      - right_knee_joint
+      - left_shoulder_pitch_joint
+      - right_shoulder_pitch_joint
+      - left_ankle_pitch_joint
+      - right_ankle_pitch_joint
+      - left_shoulder_roll_joint
+      - right_shoulder_roll_joint
+      - left_ankle_roll_joint
+      - right_ankle_roll_joint
+      - left_shoulder_yaw_joint
+      - right_shoulder_yaw_joint
+      - left_elbow_joint
+      - right_elbow_joint
+      - left_wrist_roll_joint
+      - right_wrist_roll_joint
+      - left_wrist_pitch_joint
+      - right_wrist_pitch_joint
+      - left_wrist_yaw_joint
+      - right_wrist_yaw_joint
+    scale:
+      - - 0.5475464463233948
+        - 0.5475464463233948
+        - 0.5475464463233948
+        - 0.3506614565849304
+        - 0.3506614565849304
+        - 0.4385773241519928
+        - 0.5475464463233948
+        - 0.5475464463233948
+        - 0.4385773241519928
+        - 0.3506614565849304
+        - 0.3506614565849304
+        - 1.0
+        - 1.0
+        - 0.4385773241519928
+        - 0.4385773241519928
+        - 1.0
+        - 1.0
+        - 0.4385773241519928
+        - 0.4385773241519928
+        - 1.0
+        - 1.0
+        - 0.4385773241519928
+        - 0.4385773241519928
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+        - 1.0
+    offset:
+      - -0.31200000643730164
+      - -0.31200000643730164
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.6690000295639038
+      - 0.6690000295639038
+      - 0.20000000298023224
+      - 0.20000000298023224
+      - -0.3630000054836273
+      - -0.3630000054836273
+      - 0.20000000298023224
+      - -0.20000000298023224
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.6000000238418579
+      - 0.6000000238418579
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+    clip: null
+articulations:
+  robot:
+    joint_names:
+      - left_hip_pitch_joint
+      - right_hip_pitch_joint
+      - waist_yaw_joint
+      - left_hip_roll_joint
+      - right_hip_roll_joint
+      - waist_roll_joint
+      - left_hip_yaw_joint
+      - right_hip_yaw_joint
+      - waist_pitch_joint
+      - left_knee_joint
+      - right_knee_joint
+      - left_shoulder_pitch_joint
+      - right_shoulder_pitch_joint
+      - left_ankle_pitch_joint
+      - right_ankle_pitch_joint
+      - left_shoulder_roll_joint
+      - right_shoulder_roll_joint
+      - left_ankle_roll_joint
+      - right_ankle_roll_joint
+      - left_shoulder_yaw_joint
+      - right_shoulder_yaw_joint
+      - left_elbow_joint
+      - right_elbow_joint
+      - left_wrist_roll_joint
+      - right_wrist_roll_joint
+      - left_wrist_pitch_joint
+      - right_wrist_pitch_joint
+      - left_wrist_yaw_joint
+      - right_wrist_yaw_joint
+    default_joint_pos:
+      - -0.31200000643730164
+      - -0.31200000643730164
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.6690000295639038
+      - 0.6690000295639038
+      - 0.20000000298023224
+      - 0.20000000298023224
+      - -0.3630000054836273
+      - -0.3630000054836273
+      - 0.20000000298023224
+      - -0.20000000298023224
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.6000000238418579
+      - 0.6000000238418579
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+    default_joint_vel:
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+    default_joint_pos_limits:
+      - - -2.5306997299194336
+        - 2.8797998428344727
+      - - -2.5306997299194336
+        - 2.8797998428344727
+      - - -2.618000030517578
+        - 2.618000030517578
+      - - -0.5235999226570129
+        - 2.967099666595459
+      - - -2.967099666595459
+        - 0.5235999226570129
+      - - -0.5199999213218689
+        - 0.5199999213218689
+      - - -2.7576000690460205
+        - 2.7576000690460205
+      - - -2.7576000690460205
+        - 2.7576000690460205
+      - - -0.5199999213218689
+        - 0.5199999213218689
+      - - -0.08726699650287628
+        - 2.8797998428344727
+      - - -0.08726699650287628
+        - 2.8797998428344727
+      - - -3.0891997814178467
+        - 2.6703999042510986
+      - - -3.0891997814178467
+        - 2.6703999042510986
+      - - -0.8726699352264404
+        - 0.5235999226570129
+      - - -0.8726699352264404
+        - 0.5235999226570129
+      - - -1.5881999731063843
+        - 2.251499652862549
+      - - -2.251499652862549
+        - 1.5881999731063843
+      - - -0.26179996132850647
+        - 0.26179996132850647
+      - - -0.26179996132850647
+        - 0.26179996132850647
+      - - -2.618000030517578
+        - 2.618000030517578
+      - - -2.618000030517578
+        - 2.618000030517578
+      - - -1.0471998453140259
+        - 2.0943996906280518
+      - - -1.0471998453140259
+        - 2.0943996906280518
+      - - -1.972221851348877
+        - 1.972221851348877
+      - - -1.972221851348877
+        - 1.972221851348877
+      - - -1.6144295930862427
+        - 1.6144295930862427
+      - - -1.6144295930862427
+        - 1.6144295930862427
+      - - -1.6144295930862427
+        - 1.6144295930862427
+      - - -1.6144295930862427
+        - 1.6144295930862427
+    default_joint_damping:
+      - 2.557889699935913
+      - 2.557889699935913
+      - 2.557889699935913
+      - 6.308801651000977
+      - 6.308801651000977
+      - 1.8144457340240479
+      - 2.557889699935913
+      - 2.557889699935913
+      - 1.8144457340240479
+      - 6.308801651000977
+      - 6.308801651000977
+      - 0.9072228670120239
+      - 0.9072228670120239
+      - 1.8144457340240479
+      - 1.8144457340240479
+      - 0.9072228670120239
+      - 0.9072228670120239
+      - 1.8144457340240479
+      - 1.8144457340240479
+      - 0.9072228670120239
+      - 0.9072228670120239
+      - 0.9072228670120239
+      - 0.9072228670120239
+      - 0.9072228670120239
+      - 0.9072228670120239
+      - 1.0681414604187012
+      - 1.0681414604187012
+      - 1.0681414604187012
+      - 1.0681414604187012
+    default_joint_stiffness:
+      - 40.179237365722656
+      - 40.179237365722656
+      - 40.179237365722656
+      - 99.09842681884766
+      - 99.09842681884766
+      - 28.501245498657227
+      - 40.179237365722656
+      - 40.179237365722656
+      - 28.501245498657227
+      - 99.09842681884766
+      - 99.09842681884766
+      - 14.250622749328613
+      - 14.250622749328613
+      - 28.501245498657227
+      - 28.501245498657227
+      - 14.250622749328613
+      - 14.250622749328613
+      - 28.501245498657227
+      - 28.501245498657227
+      - 14.250622749328613
+      - 14.250622749328613
+      - 14.250622749328613
+      - 14.250622749328613
+      - 14.250622749328613
+      - 14.250622749328613
+      - 16.77832794189453
+      - 16.77832794189453
+      - 16.77832794189453
+      - 16.77832794189453
+    default_joint_friction:
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+      - 0.0
+    default_joint_armature:
+      - 0.010177520103752613
+      - 0.010177520103752613
+      - 0.010177520103752613
+      - 0.025101924315094948
+      - 0.025101924315094948
+      - 0.007219450082629919
+      - 0.010177520103752613
+      - 0.010177520103752613
+      - 0.007219450082629919
+      - 0.025101924315094948
+      - 0.025101924315094948
+      - 0.0036097250413149595
+      - 0.0036097250413149595
+      - 0.007219450082629919
+      - 0.007219450082629919
+      - 0.0036097250413149595
+      - 0.0036097250413149595
+      - 0.007219450082629919
+      - 0.007219450082629919
+      - 0.0036097250413149595
+      - 0.0036097250413149595
+      - 0.0036097250413149595
+      - 0.0036097250413149595
+      - 0.0036097250413149595
+      - 0.0036097250413149595
+      - 0.0042500002309679985
+      - 0.0042500002309679985
+      - 0.0042500002309679985
+      - 0.0042500002309679985
+    soft_joint_vel_limits:
+      - 32.0
+      - 32.0
+      - 32.0
+      - 20.0
+      - 20.0
+      - 37.0
+      - 32.0
+      - 32.0
+      - 37.0
+      - 20.0
+      - 20.0
+      - 37.0
+      - 37.0
+      - 37.0
+      - 37.0
+      - 37.0
+      - 37.0
+      - 37.0
+      - 37.0
+      - 37.0
+      - 37.0
+      - 37.0
+      - 37.0
+      - 37.0
+      - 37.0
+      - 22.0
+      - 22.0
+      - 22.0
+      - 22.0
+scene:
+  physics_dt: 0.005
+  dt: 0.02
+  decimation: 4
+motion_tracking:
+  anchor_body_name: torso_link
+  motion_file: motion/g1_dance_npz_by_type/turning_dancing/dance_basic_turn_v1_180_R_001__A306.npz
+  motion_dir: ''
+  motion_files: []
+  motion_body_names:
+    - pelvis
+    - left_hip_pitch_link
+    - left_hip_roll_link
+    - left_hip_yaw_link
+    - left_knee_link
+    - left_ankle_pitch_link
+    - left_ankle_roll_link
+    - right_hip_pitch_link
+    - right_hip_roll_link
+    - right_hip_yaw_link
+    - right_knee_link
+    - right_ankle_pitch_link
+    - right_ankle_roll_link
+    - waist_yaw_link
+    - waist_roll_link
+    - torso_link
+    - left_shoulder_pitch_link
+    - left_shoulder_roll_link
+    - left_shoulder_yaw_link
+    - left_elbow_link
+    - left_wrist_roll_link
+    - left_wrist_pitch_link
+    - left_wrist_yaw_link
+    - right_shoulder_pitch_link
+    - right_shoulder_roll_link
+    - right_shoulder_yaw_link
+    - right_elbow_link
+    - right_wrist_roll_link
+    - right_wrist_pitch_link
+    - right_wrist_yaw_link
+  motion_joint_names:
+    - left_hip_pitch_joint
+    - left_hip_roll_joint
+    - left_hip_yaw_joint
+    - left_knee_joint
+    - left_ankle_pitch_joint
+    - left_ankle_roll_joint
+    - right_hip_pitch_joint
+    - right_hip_roll_joint
+    - right_hip_yaw_joint
+    - right_knee_joint
+    - right_ankle_pitch_joint
+    - right_ankle_roll_joint
+    - waist_yaw_joint
+    - waist_roll_joint
+    - waist_pitch_joint
+    - left_shoulder_pitch_joint
+    - left_shoulder_roll_joint
+    - left_shoulder_yaw_joint
+    - left_elbow_joint
+    - left_wrist_roll_joint
+    - left_wrist_pitch_joint
+    - left_wrist_yaw_joint
+    - right_shoulder_pitch_joint
+    - right_shoulder_roll_joint
+    - right_shoulder_yaw_joint
+    - right_elbow_joint
+    - right_wrist_roll_joint
+    - right_wrist_pitch_joint
+    - right_wrist_yaw_joint

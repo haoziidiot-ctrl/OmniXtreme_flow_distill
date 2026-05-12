@@ -27,6 +27,8 @@ from isaaclab.app import AppLauncher
 parser = argparse.ArgumentParser(description="Random agent for Isaac Lab environments.")
 parser.add_argument("--task", type=str, default=None, help="Name of the task.")
 parser.add_argument("--output_dir", type=str, default=None, help="Path to the output directory.")
+parser.add_argument("--motion_file", type=str, default="", help="Single tracking motion clip to export.")
+parser.add_argument("--motion_dir", type=str, default="", help="Tracking motion directory to export.")
 # append AppLauncher cli args
 AppLauncher.add_app_launcher_args(parser)
 # parse the arguments
@@ -105,23 +107,40 @@ def export_motion_tracking_data(env):
         if cfg is not None and hasattr(cfg, "motion_file"):
             # Try to make the motion file path relative to the current working
             # directory for portability.  Fall back to the absolute path.
-            motion_file = cfg.motion_file
-            try:
-                rel_path = os.path.relpath(motion_file)
-                if not rel_path.startswith(".."):
-                    motion_file = rel_path
-            except ValueError:
-                pass  # e.g. different drives on Windows
+            motion_file = getattr(cfg, "motion_file", None)
+            motion_dir = getattr(cfg, "motion_dir", None)
+            motion_files = getattr(cfg, "motion_files", None)
+
+            if isinstance(motion_file, str):
+                try:
+                    rel_path = os.path.relpath(motion_file)
+                    if not rel_path.startswith(".."):
+                        motion_file = rel_path
+                except ValueError:
+                    pass  # e.g. different drives on Windows
+
+            if isinstance(motion_dir, str):
+                try:
+                    rel_path = os.path.relpath(motion_dir)
+                    if not rel_path.startswith(".."):
+                        motion_dir = rel_path
+                except ValueError:
+                    pass
 
             motion_data = {
-                "motion_file": motion_file,
                 "anchor_body_name": cfg.anchor_body_name,
             }
+            if isinstance(motion_file, str):
+                motion_data["motion_file"] = motion_file
+            if motion_dir is not None:
+                motion_data["motion_dir"] = motion_dir
+            if motion_files is not None:
+                motion_data["motion_files"] = list(motion_files)
             if cfg.motion_body_names is not None:
                 motion_data["motion_body_names"] = list(cfg.motion_body_names)
             if cfg.motion_joint_names is not None:
                 motion_data["motion_joint_names"] = list(cfg.motion_joint_names)
-            print(f"[INFO]: Found MotionCommand '{term_name}' with motion_file: {motion_file}")
+            print(f"[INFO]: Found MotionCommand '{term_name}' with motion data: {motion_data}")
             return motion_data
 
     return None
@@ -176,6 +195,18 @@ def main():
     """Random actions agent with Isaac Lab environment."""
     # create environment configuration
     env_cfg = parse_env_cfg(args_cli.task, device=args_cli.device, num_envs=1, use_fabric=True)
+
+    if args_cli.motion_file and args_cli.motion_dir:
+        raise ValueError("Set only one of --motion_file or --motion_dir.")
+    if hasattr(env_cfg, "commands") and hasattr(env_cfg.commands, "motion"):
+        if args_cli.motion_file:
+            env_cfg.commands.motion.motion_file = args_cli.motion_file
+            env_cfg.commands.motion.motion_dir = ""
+            env_cfg.commands.motion.motion_files = []
+        elif args_cli.motion_dir:
+            env_cfg.commands.motion.motion_file = ""
+            env_cfg.commands.motion.motion_dir = args_cli.motion_dir
+            env_cfg.commands.motion.motion_files = []
 
     # Disable startup randomization events so the export captures deterministic
     # base values (e.g. clean default_joint_pos from init_state, not randomized).

@@ -98,6 +98,7 @@ from agile.rl_env.rsl_rl import (  # isort: skip
     RslRlOnPolicyRunnerCfg,
     RslRlVecEnvWrapper,
 )
+from agile.common.teacher_manifest import resolve_motion_files_from_manifest
 
 torch.backends.cuda.matmul.allow_tf32 = True
 torch.backends.cudnn.allow_tf32 = True
@@ -117,6 +118,10 @@ def main(
     agent_cfg.max_iterations = (
         args_cli.max_iterations if args_cli.max_iterations is not None else agent_cfg.max_iterations
     )
+    if getattr(env_cfg, "motion_manifest_path", ""):
+        env_cfg.commands.motion.motion_files = resolve_motion_files_from_manifest(env_cfg.motion_manifest_path)
+        env_cfg.commands.motion.motion_dir = ""
+        env_cfg.commands.motion.motion_file = ""
 
     # update frequency in case it is overridden (requires physics_freq and controller_freq to be set in the task config)
     if any("physics_freq" in arg or "controller_freq" in arg for arg in hydra_args):

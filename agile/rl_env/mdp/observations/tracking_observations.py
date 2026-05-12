@@ -172,3 +172,15 @@ def object_pos_error(env: ManagerBasedEnv, command_name: str) -> torch.Tensor:
     object_error = target_object_pos_w - current_object_pos_w  # (num_envs, 3)
 
     return object_error
+
+
+@generic_io_descriptor(observation_type="MotionTracking", on_inspect=[record_shape, record_dtype], units="unit")
+def motion_id_obs(env: ManagerBasedEnv, command_name: str) -> torch.Tensor:
+    """返回当前 env 采样到的 motion_id。
+
+    第二阶段蒸馏时，TeacherBank 需要用这个 id
+    把每个 env 路由到正确的 specialist teacher。
+    """
+
+    command = env.command_manager.get_term(command_name)
+    return command.motion_ids.unsqueeze(-1).float()

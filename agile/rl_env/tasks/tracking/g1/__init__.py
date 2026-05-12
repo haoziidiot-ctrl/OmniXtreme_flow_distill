@@ -19,7 +19,9 @@ import gymnasium as gym
 from . import agents
 
 ##
-# Register Gym environments.
+# 注册 tracking/g1 任务。
+# 第一项是第一阶段 specialist 训练入口，
+# 第二项是第二阶段 flow distillation 训练入口。
 ##
 
 gym.register(
@@ -29,5 +31,15 @@ gym.register(
     kwargs={
         "env_cfg_entry_point": f"{__name__}.flat_env_cfg:G1FlatEnvCfg",
         "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:G1FlatPPORunnerCfg",
+    },
+)
+
+gym.register(
+    id="Tracking-Flat-G1-Flow-Distillation-v0",
+    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    disable_env_checker=True,
+    kwargs={
+        "env_cfg_entry_point": f"{__name__}.flow_distill_env_cfg:G1FlatFlowDistillEnvCfg",
+        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:G1FlatFlowDistillRunnerCfg",
     },
 )

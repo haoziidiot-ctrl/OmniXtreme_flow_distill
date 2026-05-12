@@ -1,0 +1,3 @@
+Tue May 12 13:49:04 2026
+WARNING: Nan, Inf or huge value in CTRL at ACTUATOR 7. The simulation is unstable. Time = 13.0600.
+
